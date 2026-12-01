@@ -67,6 +67,7 @@ if [ -z "$gz" ]; then
 	find . -type f -name 'libdeflate-gzip*' || true
 	exit 1
 fi
+export LD_LIBRARY_PATH="$PWD/build${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 train=$(mktemp -d)
 trap 'rm -rf "$train"' EXIT
 dd if=/dev/urandom of="$train/rand" bs=1048576 count=4 status=none
