@@ -7,7 +7,7 @@
 
 Summary:	Fast implementation of DEFLATE, gzip, and zlib
 Name:		libdeflate
-Version:	1.25
+Version:	1.27
 Release:	1
 License:	MIT
 Group:		System/Libraries
@@ -53,6 +53,36 @@ Binaries from libdeflate.
 	-G Ninja
 
 %ninja_build
+
+%pgo
+gz=
+for cand in ./build/libdeflate-gzip ./build/programs/libdeflate-gzip; do
+	if [ -x "$cand" ]; then
+		gz=$cand
+		break
+	fi
+done
+if [ -z "$gz" ]; then
+	echo "PGO: instrumented libdeflate-gzip not found" >&2
+	find . -type f -name 'libdeflate-gzip*' || true
+	exit 1
+fi
+train=$(mktemp -d)
+trap 'rm -rf "$train"' EXIT
+dd if=/dev/urandom of="$train/rand" bs=1048576 count=4 status=none
+printf 'aaaaaaaaaaaaaaaa\n' > "$train/rep"
+i=0
+while [ "$i" -lt 8 ]; do
+	cat "$train/rep" >> "$train/rep.tmp"
+	cat "$train/rep" >> "$train/rep.tmp"
+	mv "$train/rep.tmp" "$train/rep"
+	i=$((i+1))
+done
+"$gz" -c "$train/rand" > "$train/rand.gz"
+"$gz" -d -c "$train/rand.gz" > "$train/rand.out"
+"$gz" -c "$train/rep" > "$train/rep.gz"
+"$gz" -d -c "$train/rep.gz" > "$train/rep.out"
+cmp "$train/rep" "$train/rep.out"
 
 %install
 %ninja_install -C build
